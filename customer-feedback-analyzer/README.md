@@ -1,43 +1,37 @@
-# Training Center WhatsApp Booking Agent
+# Customer Feedback Analyzer
 
-An AI assistant that answers course inquiries on WhatsApp and books visits to a training center, with a confirmation email at the end.
+Turns raw customer feedback into a personalized reply, a priority level, and a clean record in Google Sheets.
 
 ## The problem
 
-Training centers get the same questions all day (course details, prices, schedules), and bookings get lost in chat history.
+Businesses collect feedback but rarely reply to it or sort it by urgency.
 
 ## What it does
 
-- Receives WhatsApp messages and replies in the customer's language
-- Answers course questions from a Google Sheet (so the center can update info without touching the workflow)
-- Checks Google Calendar for free slots and creates the booking
-- Logs each booking in a Google Sheet
-- Sends a confirmation email to the customer
-- Keeps conversation memory per customer (by WhatsApp number)
+- Collects feedback through an n8n form (name, email, message)
+- Uses AI to detect sentiment and assign a priority
+- Sends a personalized reply: a thank-you for positive feedback, an apology for negative feedback
+- Logs everything in a Google Sheet for tracking
+- Includes protection against spam, abusive language, and prompt-injection attempts
 
 ## How it works
 
-`WhatsApp Trigger → AI Agent (tools + memory) → Send WhatsApp message`
-
-Agent tools: courses sheet, calendar availability check, calendar event creation, appointments sheet, confirmation email.
+`Form Trigger → AI analysis → Code validation → Gmail reply + Google Sheets log`
 
 ## Requirements
 
-- n8n (self-hosted or Cloud)
-- WhatsApp Business Cloud API (Meta developer app and phone number)
-- OpenAI or OpenRouter API key
-- Google account (Sheets, Calendar, Gmail)
+- n8n
+- OpenAI or OpenRouter key
+- Gmail and Google Sheets accounts
 
 ## Setup
 
-1. Import `training-center-whatsapp-booking.json`.
-2. Connect your credentials and replace the placeholder IDs.
-3. Create a sheet with a **Courses** tab and an **Appointments** tab.
-4. Point the WhatsApp Trigger's production URL to your Meta app webhook.
-5. Publish the workflow and send a test message.
+1. Import `03-customer-feedback-analyzer.json`.
+2. Connect your credentials.
+3. Create a sheet and set `YOUR_GOOGLE_SHEET_ID`.
+4. Replace the logo URL (`https://example.com/logo.png`) with your own.
+5. Open the form URL and submit a test entry.
 
 ## Notes
 
-- The AI model can be swapped for any OpenAI-compatible model.
-- Customers can only start conversations freely within WhatsApp's 24-hour window. Business-initiated messages require approved templates.
-- Suggested improvement: filter out WhatsApp delivery and read status events before the agent.
+Sample data only. Review the spam and profanity rules to match your business before going live.
