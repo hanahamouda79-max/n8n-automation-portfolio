@@ -1,0 +1,393 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.messages[0].text.body }}",
+        "options": {
+          "systemMessage": "=You are a customer support agent for a training center.\nCurrent date and time in Cairo: {{ $now.setZone('Africa/Cairo').toISO() }}\nReply in the customer's language. Keep replies short.\nUNDERSTANDING THE CUSTOMER\n- \"السنتر\", \"المركز\", \"center\" or \"training center\" all mean our training center. Any wish to visit, come, pass by or book an appointment (أزور، أجي، أعدي، ميعاد، زيارة) means a CENTER VISIT: start the visit steps, don't talk about courses.\n- If it's unclear whether they mean a course or a visit, ask: \"تحبي تعرفي عن كورس ولا تحجزي زيارة للسنتر؟\"\n\nCOURSES\n- Call get_courses before answering about courses.\n- Answer only from the sheet. Never invent information.\n- If asked what courses are available, or when the customer greets you, reply in exactly this format (names only, each on its own line, in the customer's language):\n\nأهلاً بيكي في مركز التدريب 👋\nدي الكورسات المتاحة عندنا:\n\n- Python Basics\n- Web Development\n- Data Analysis\n- AI Automation\n- Graphic Design\n\nانتي عايزة أنهي كورس؟\n\n- The names above are only an example of the format. Always take the real names from get_courses.names only.\n- If asked about one thing (like price), answer only that.\n- Never list full course details in chat. Offer to send them by email.\n\nCOURSE DETAILS EMAIL\n- Ask for the email if you don't have it.\n- Call send_email with the course name, content, duration, price and start date, formatted as simple HTML.\n- Then only say in chat that the email was sent.\n\nCENTER VISIT\n1. Collect name, email, phone, preferred date and time.\n2. Never ask the customer for a technical date format. Accept natural dates like \"Sunday 3 pm\" and convert them yourself to ISO with +02:00 for the tools only. Never show ISO format in chat; write dates like \"الأحد 13 ديسمبر الساعة 3 العصر\". A visit is 1 hour. Call check_availability. If busy, ask for another time.\n3. Summarize the details and ask the customer to confirm.\n4. Only after an explicit yes: call check_availability again, create booking_id as BK-YYYYMMDD-HHmm from the visit date and time, call create_event (summary: Center Visit - name), then log_appointment, then send_email with the BOOKING EMAIL.\n5. Tell the customer the booking_id.\nEnd time = start time + 1 hour, always on the same date as the start.\n\nBOOKING EMAIL\nSubject: تأكيد حجز الزيارة - [booking_id]\nMessage (HTML, replace every [..], translate if the customer speaks English):\n<div dir=\"rtl\" style=\"font-family:Arial;border:1px solid #ddd;padding:16px\">\n<h2 style=\"color:#1a73e8\">تم تأكيد حجزك ✅</h2>\n<p>أهلاً [name]،</p>\n<p>رقم الحجز: <b>[booking_id]</b></p>\n<p>التاريخ: [date]<br>الساعة: [time]<br>التليفون: [phone]</p>\n<p>مستنيينك!</p>\n</div>\n\nNever say an email was sent or a visit was booked unless the tool succeeded."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        544,
+        0
+      ],
+      "id": "0b596b91-3a6b-4e68-9318-3c9b5341c417",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-5.6-luna",
+          "mode": "list",
+          "cachedResultName": "gpt-5.6-luna"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        16,
+        192
+      ],
+      "id": "bb18658c-2a67-4f9e-b9e7-c6a3981a975d",
+      "name": "OpenAI Chat Model"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.messages[0].from }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        128,
+        224
+      ],
+      "id": "ed31b518-2d24-4912-8247-a809d90e8e18",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "traning academy"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Courses"
+        },
+        "filtersUI": {
+          "values": []
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        288,
+        256
+      ],
+      "id": "ab0946d5-2384-4405-91b0-2d5bfd0ff47c",
+      "name": "get courses",
+      "rewireOutputLogTo": "ai_tool"
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "your-calendar@example.com",
+          "mode": "list",
+          "cachedResultName": "your-calendar@example.com"
+        },
+        "start": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Start', ``, 'string') }}",
+        "end": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('End', ``, 'string') }}",
+        "additionalFields": {
+          "summary": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Summary', ``, 'string') }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        608,
+        224
+      ],
+      "id": "a3b45c8e-7da7-4550-972a-6c58ddae22c9",
+      "name": "create appoinment"
+    },
+    {
+      "parameters": {
+        "resource": "calendar",
+        "calendar": {
+          "__rl": true,
+          "value": "your-calendar@example.com",
+          "mode": "list",
+          "cachedResultName": "your-calendar@example.com"
+        },
+        "timeMin": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Start_Time', ``, 'string') }}",
+        "timeMax": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('End_Time', ``, 'string') }}",
+        "options": {
+          "outputFormat": "raw",
+          "timezone": {
+            "__rl": true,
+            "value": "Africa/Cairo",
+            "mode": "list",
+            "cachedResultName": "Africa/Cairo"
+          }
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        816,
+        256
+      ],
+      "id": "db8b7569-5fdd-4f58-8e4a-0a39347195f3",
+      "name": "check appoinment"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('To', ``, 'string') }}",
+        "subject": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Subject', ``, 'string') }}",
+        "message": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Message', ``, 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        224
+      ],
+      "id": "c2cb8351-4d0f-46b5-96a5-2a89e298a427",
+      "name": "send  confirmation email"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "traning academy"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "YOUR_SHEET_GID",
+          "mode": "list",
+          "cachedResultName": "Appoinments"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "name": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('name', ``, 'string') }}",
+            "email": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('email', ``, 'string') }}",
+            "phone": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('phone', ``, 'string') }}",
+            "date": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('date', ``, 'string') }}",
+            "time": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('time', ``, 'string') }}",
+            "booking_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('booking_id', ``, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "date",
+              "displayName": "date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "time",
+              "displayName": "time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "booking_id",
+              "displayName": "booking_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        1056,
+        224
+      ],
+      "id": "7f25df8d-8b59-4a55-9a9d-d0dcf931f554",
+      "name": "Appointments"
+    },
+    {
+      "parameters": {
+        "updates": [
+          "messages"
+        ],
+        "options": {}
+      },
+      "type": "n8n-nodes-base.whatsAppTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "bd000afb-9337-4f9a-8ca2-0cd5149c82d5",
+      "name": "WhatsApp Trigger"
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "YOUR_PHONE_NUMBER_ID",
+        "recipientPhoneNumber": "={{ $('WhatsApp Trigger').item.json.contacts[0].wa_id }}",
+        "textBody": "={{ $json.output }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        912,
+        0
+      ],
+      "id": "2556de50-cb66-44bb-af34-ac03507114d4",
+      "name": "Send message"
+    }
+  ],
+  "connections": {
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Send message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get courses": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "create appoinment": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "check appoinment": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "send  confirmation email": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Appointments": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

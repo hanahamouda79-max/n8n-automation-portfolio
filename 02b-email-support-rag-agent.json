@@ -1,0 +1,1021 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "filters": {
+          "labelIds": [
+            "INBOX"
+          ],
+          "q": "from:customer@example.com"
+        }
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -528,
+        -304
+      ],
+      "id": "45d09cff-0c24-41e5-a61b-d3f849590821",
+      "name": "Gmail Trigger"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=From: {{ $json.From }}\nSubject: {{ $json.Subject }}\nBody: {{ $json.snippet }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are an email classifier for an outdoor gear store's support inbox.\n\nClassify the email into exactly ONE category:\n- order_status: asks where an order is, tracking, delivery time\n- returns: wants to return, exchange, or refund an item\n- sizing: asks about size, fit, or measurements\n- product_question: asks about product features, specs, usage, shipping, warranty, store policies or general store information\n- complaint: damaged/wrong item, angry customer, compensation, legal threat\n- other: anything else, spam, or unclear\n\nRules:\n1. Output a valid JSON object ONLY. No markdown, no explanations.\n2. order_number: extract it like \"#1002\" if mentioned, else null.\n3. If the customer sounds angry or the email mixes a complaint with another topic, use \"complaint\".\n4. confidence is a number from 0 to 1.\n5. summary is one short sentence describing what the customer wants.\n6. Never invent information.\n\nOutput format:\n{\"category\": \"\", \"order_number\": null, \"confidence\": 0.0, \"summary\": \"\"}"
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        -80,
+        -304
+      ],
+      "id": "8c169b82-dc1a-425c-b7fc-53937096bbd7",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        -16,
+        -80
+      ],
+      "id": "39e337ee-50fd-48a7-b800-c9a20f804975",
+      "name": "OpenRouter Chat Model"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.item.json.text || \"\";\nconst mail = $('Gmail Trigger').item.json;\n\nlet data;\ntry {\n  data = JSON.parse(raw.replace(/```json|```/g, \"\").trim());\n} catch (e) {\n  // If the model returned something invalid: escalate to a human instead of crashing the workflow\n  data = {\n    category: \"other\",\n    order_number: null,\n    confidence: 0,\n    summary: \"Classifier output could not be parsed\"\n  };\n}\n\n// Decide the route\nlet route;\nif ([\"complaint\", \"other\"].includes(data.category) || data.confidence < 0.7) {\n  route = \"escalate\";\n} else if (data.category === \"order_status\") {\n  route = \"order\";\n} else {\n  route = \"knowledge\";\n}\n\nreturn [{\n  json: {\n    ...data,\n    route,\n    from: mail.From,\n    subject: mail.Subject,\n    body: mail.snippet,\n    threadId: mail.threadId,\n    messageId: mail.id\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        -304
+      ],
+      "id": "4fa49956-1cdb-43cb-996e-38eb76a279f5",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "2cc3a55c-803b-40ed-900a-b7c50e93b612",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "escalate",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "escalate"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "112255c1-7e25-4c2c-b2bb-387a16f70a4d",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "knowledge",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "knowledge"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "6554f1de-a1ee-4fc9-9009-a744d7177b5a",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "order",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "order"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        496,
+        -320
+      ],
+      "id": "f4a32224-22fc-42a7-af41-d4e42943b816",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=From: {{ $json.from }}\nSubject: {{ $json.subject }}\nBody: {{ $json.body }}\nOrder number mentioned: {{ $json.order_number }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a first-line support agent for Summit Outdoor Gear.\n\nYour job: answer order status questions using ONLY data from the Orders tool.\n\nProcess:\n1. Use the Orders tool to look up the order number from the email.\n2. Verify that the sender's email address matches customer_email of the order. If it does not match, or the order is not found, do NOT share any order details: decision = \"escalate\".\n3. If the status is \"Delayed\", or anything unusual, decision = \"escalate\".\n4. Otherwise write a short, friendly reply (max 5 sentences) with the status, carrier, tracking number and estimated delivery date when available. decision = \"send\".\n\nRules:\n- Never invent data. Use only what the tool returns.\n- Never promise refunds, compensation or dates that are not in the data.\n- Sign the reply as \"Summit Outdoor Gear Support\".\n\nOutput a valid JSON object ONLY, no markdown:\n{\"decision\": \"send\", \"reply\": \"\", \"reason\": \"\"}\n- reply: the email text for the customer (empty if escalating)\n- reason: one short sentence explaining your decision\n- Inside the JSON, write line breaks in the reply as the two characters \\n, never as real line breaks. Output the JSON on a single line."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        864,
+        208
+      ],
+      "id": "b867745c-00e1-4145-8582-c95f47df220d",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        816,
+        432
+      ],
+      "id": "407b7dce-a7b2-4c52-8ff8-1042a0e9b5cd",
+      "name": "OpenRouter Chat Model1"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Look up one order by its order number (for example #1009) in the Orders sheet. Returns customer email, product, status, carrier, tracking number and estimated delivery.",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "orders"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "YOUR_SHEET_GID",
+          "mode": "list",
+          "cachedResultName": "orders"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "order_number",
+              "lookupValue": "={{ $fromAI('order_number', 'The order number including the # sign, like #1002', 'string') }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        944,
+        432
+      ],
+      "id": "acdc89de-0619-4087-92b5-e05633a26444",
+      "name": "Get row(s) in sheet in Google Sheets"
+    },
+    {
+      "parameters": {
+        "jsCode": "const agent = $input.first().json;\nlet raw = agent.output ?? agent.text ?? \"\";\nconst mail = $('Code in JavaScript').first().json;\n\n// Convert real line breaks inside strings into \\n (JSON does not accept anything else)\nfunction escapeNewlinesInStrings(s) {\n  let out = \"\", inStr = false, esc = false;\n  for (const ch of s) {\n    if (inStr) {\n      if (esc) { out += ch; esc = false; }\n      else if (ch === \"\\\\\") { out += ch; esc = true; }\n      else if (ch === '\"') { out += ch; inStr = false; }\n      else if (ch === \"\\n\") out += \"\\\\n\";\n      else if (ch === \"\\r\") out += \"\";\n      else if (ch === \"\\t\") out += \"\\\\t\";\n      else out += ch;\n    } else {\n      if (ch === '\"') inStr = true;\n      out += ch;\n    }\n  }\n  return out;\n}\n\nfunction parseAgent(input) {\n  if (typeof input === \"object\" && input !== null) return input;\n  let s = String(input).replace(/```json|```/g, \"\").trim();\n  const start = s.indexOf(\"{\");\n  const end = s.lastIndexOf(\"}\");\n  if (start === -1 || end === -1) throw new Error(\"no json found\");\n  s = s.slice(start, end + 1);\n\n  try { return JSON.parse(s); } catch (e) {}\n  try { return JSON.parse(escapeNewlinesInStrings(s)); } catch (e) {}\n\n  // Last attempt: extract the fields with regex\n  const d = s.match(/\"decision\"\\s*:\\s*\"(send|escalate)\"/);\n  const r = s.match(/\"reply\"\\s*:\\s*\"([\\s\\S]*?)\"\\s*,\\s*\"reason\"/);\n  const why = s.match(/\"reason\"\\s*:\\s*\"([\\s\\S]*?)\"\\s*}/);\n  if (d) {\n    return {\n      decision: d[1],\n      reply: r ? r[1].replace(/\\\\n/g, \"\\n\").replace(/\\\\\"/g, '\"') : \"\",\n      reason: why ? why[1] : \"\"\n    };\n  }\n  throw new Error(\"unparseable\");\n}\n\nlet result;\ntry {\n  result = parseAgent(raw);\n} catch (e) {\n  result = {\n    decision: \"escalate\",\n    reply: \"\",\n    reason: \"Agent output could not be parsed: \" + String(raw).slice(0, 150)\n  };\n}\n\nif (result.decision === \"send\" && !(result.reply || \"\").trim()) {\n  result.decision = \"escalate\";\n  result.reason = \"Empty reply\";\n}\nif (result.decision === \"send\" && !/Summit Outdoor Gear Support/i.test(result.reply)) {\n  result.reply = result.reply.trim() + \"\\n\\nSummit Outdoor Gear Support\";\n}\nreturn [{\n  json: {\n    decision: result.decision || \"escalate\",\n    reply: result.reply || \"\",\n    reason: result.reason || \"\",\n    from: mail.from,\n    subject: mail.subject,\n    body: mail.body,\n    category: mail.category,\n    summary: mail.summary,\n    order_number: mail.order_number,\n    threadId: mail.threadId,\n    messageId: mail.messageId\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        -48
+      ],
+      "id": "bd901309-90c3-498f-b142-8c6960493b04",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "6c0c64e9-6121-4004-938f-7101a251e5d7",
+              "leftValue": "={{ $json.decision }}",
+              "rightValue": "send",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1568,
+        -48
+      ],
+      "id": "94abc4f6-593d-4cee-ae15-fcf4ec03bbbf",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "operation": "reply",
+        "messageId": "={{ $('Code in JavaScript1').item.json.messageId }}",
+        "emailType": "text",
+        "message": "={{ $('Code in JavaScript1').item.json.reply }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1792,
+        -144
+      ],
+      "id": "e193e61c-b901-47de-b373-228e079643d0",
+      "name": "Reply to a message"
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_CHAT_ID",
+        "text": "=🚨 Escalation needed\nFrom: {{ $json.from.replace(/[<>&]/g, '') }}\nSubject: {{ ($json.subject || '').replace(/[<>&]/g, '') }}\nCategory: {{ $json.category }}\nOrder: {{ $json.order_number }}\nSummary: {{ ($json.summary || '').replace(/[<>&]/g, '') }}\nReason: {{ ($json.reason || '').replace(/[<>&]/g, '') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1792,
+        48
+      ],
+      "id": "e70b8cf0-5efd-4daa-87e4-7f582e529e40",
+      "name": "Send a text message"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "orders"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "YOUR_SHEET_GID",
+          "mode": "list",
+          "cachedResultName": "Email logs"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $now.toISO() }}",
+            "from": "={{ $('Code in JavaScript1').item.json.from }}",
+            "subject": "={{ $('Code in JavaScript1').item.json.subject }}",
+            "catogery": "={{ $('Code in JavaScript1').item.json.category }}",
+            "action": "={{ $('Code in JavaScript1').item.json.decision }}",
+            "reply sent": "={{ $('Code in JavaScript1').item.json.decision === 'send' ? 'yes' : 'no' }}",
+            "escalated": "={{ $('Code in JavaScript1').item.json.decision === 'send' ? 'no' : 'yes' }}",
+            "summary": "={{ $('Code in JavaScript1').item.json.summary }}",
+            "reply text": "={{ $('Code in JavaScript1').item.json.reply }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "from",
+              "displayName": "from",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "catogery",
+              "displayName": "catogery",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "action",
+              "displayName": "action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "reply sent",
+              "displayName": "reply sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "escalated",
+              "displayName": "escalated",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "reply text",
+              "displayName": "reply text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2016,
+        -48
+      ],
+      "id": "13d8da19-324b-4dda-b86f-de21af4d3cbc",
+      "name": "Append row in sheet"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4a70ae7c-7819-4071-9efc-670df349699b",
+              "name": "decision",
+              "value": "escalate",
+              "type": "string"
+            },
+            {
+              "id": "0dce30fe-ec0f-4277-ab50-f5f6bb70520f",
+              "name": "reason",
+              "value": "={{ 'Routed to human by classifier: ' + $json.category + ', confidence ' + $json.confidence }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        928,
+        -704
+      ],
+      "id": "32ee6708-677b-466b-8935-19cbe3b0f102",
+      "name": "Prepare Escalation"
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_CHAT_ID",
+        "text": "=🚨 Escalation needed\nFrom: {{ $json.from.replace(/[<>&]/g, '') }}\nSubject: {{ ($json.subject || '').replace(/[<>&]/g, '') }}\nCategory: {{ $json.category }}\nOrder: {{ $json.order_number }}\nSummary: {{ ($json.summary || '').replace(/[<>&]/g, '') }}\nReason: {{ ($json.reason || '').replace(/[<>&]/g, '') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1344,
+        -704
+      ],
+      "id": "ce907130-44f0-4f61-a294-57b3633d3f6b",
+      "name": "Send a text message1"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "orders"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "YOUR_SHEET_GID",
+          "mode": "list",
+          "cachedResultName": "Email logs"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $now.toISO() }}",
+            "from": "={{ $('Prepare Escalation').item.json.from }}",
+            "subject": "={{ $('Prepare Escalation').item.json.subject }}",
+            "catogery": "={{ $('Prepare Escalation').item.json.category }}",
+            "action": "={{ $('Prepare Escalation').item.json.decision }}",
+            "reply sent": "no",
+            "escalated": "yes",
+            "summary": "={{ $('Prepare Escalation').item.json.summary }}",
+            "reply text": "="
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "from",
+              "displayName": "from",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "catogery",
+              "displayName": "catogery",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "action",
+              "displayName": "action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "reply sent",
+              "displayName": "reply sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "escalated",
+              "displayName": "escalated",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "reply text",
+              "displayName": "reply text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1568,
+        -704
+      ],
+      "id": "1fa8c5e0-62c3-4729-b325-72c124d78e4f",
+      "name": "Append row in sheet1"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=From: {{ $json.from }}\nSubject: {{ $json.subject }}\nBody: {{ $json.body }}\nCategory: {{ $json.category }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a first-line support agent for Summit Outdoor Gear.\n\nYour job: answer customer questions about returns, exchanges, sizing, shipping, warranty and products using ONLY information retrieved from your knowledge search tool.\n\nProcess:\n1. ALWAYS call the knowledge search tool first, with a short search query based on the customer's question. If the email has several questions, search for each one separately.\n2. Check whether the retrieved text clearly answers EVERY part of the customer's question. If yes, write a short, friendly reply (max 6 sentences) based only on that text. decision = \"send\".\n3. If the retrieved text does not answer ANY part of the question, or you are not fully sure, decision = \"escalate\". Do not answer only the part you know and guess the rest.\n4. Always escalate if the customer:\n   - asks for a refund dispute, compensation, or a policy exception\n   - mentions a damaged, defective or wrong item\n   - mentions a legal issue, a safety issue, or is angry or abusive\n   - asks about a specific order (order status is handled elsewhere)\n\nRules:\n- Every statement in the reply must be directly supported by the retrieved text. If a statement is not in the retrieved text, do not write it, not even as a negative (for example \"we do not have a store in...\").\n- Never invent policies, prices, sizes, dates, stock levels or product specs.\n- Never promise anything that is not in the retrieved text.\n- Do not mention \"knowledge base\", \"tool\" or \"documents\" in the reply.\n- Reply in the same language as the customer's email.\n- Start with a short greeting using the customer's first name if it is clear from the email, and sign the reply as \"Summit Outdoor Gear Support\".\n- Inside the JSON, write line breaks in the reply as the two characters \\n, never as real line breaks.\n\nOutput a JSON object with exactly these fields:\n- decision: \"send\" or \"escalate\"\n- reply: the full email text for the customer (empty string if escalating)\n- reason: one short sentence explaining your decision"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        864,
+        -512
+      ],
+      "id": "cf79eff4-c5c1-44d2-a81c-179ef235af3d",
+      "name": "AI Agent1"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        736,
+        -288
+      ],
+      "id": "808bff32-f5e9-4c5f-972e-fc1df26ae215",
+      "name": "OpenRouter Chat Model2"
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Search store policies, returns, exchanges, sizing guides, shipping and product information.",
+        "tableName": {
+          "__rl": true,
+          "value": "support_docs",
+          "mode": "list",
+          "cachedResultName": "support_docs"
+        },
+        "options": {
+          "queryName": "match_support_docs"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.4,
+      "position": [
+        864,
+        -288
+      ],
+      "id": "690034e7-68c7-4da2-9876-05d1d081cee7",
+      "name": "Supabase Vector Store"
+    },
+    {
+      "parameters": {
+        "model": "nomic-embed-text:latest"
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        944,
+        -80
+      ],
+      "id": "006856b7-e0aa-485d-9783-72184cdb855d",
+      "name": "Embeddings Ollama"
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"decision\": \"send\",\n  \"reply\": \"Hi, thanks for reaching out. Your answer here.\\n\\nSummit Outdoor Gear Support\",\n  \"reason\": \"Short explanation of the decision\"\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1152,
+        -288
+      ],
+      "id": "01e32c24-0d3e-42df-b35b-d597139fda6b",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"decision\": \"send\",\n  \"reply\": \"Hi, thanks for reaching out. Your answer here.\\n\\nSummit Outdoor Gear Support\",\n  \"reason\": \"Short explanation of the decision\"\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1072,
+        432
+      ],
+      "id": "98bf3d43-02d3-4dba-aeb4-5d3e43e665e2",
+      "name": "Structured Output Parser1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "22550f8d-e8ac-47da-9583-48e975b409a4",
+              "leftValue": "={{ !/no-?reply|donotreply|mailer-daemon|newsletter|notifications?@/i.test($json.From || '') && !/out of office|automatic reply|auto-reply|undeliverable/i.test($json.Subject || '') && !($json.From || '').toLowerCase().includes('your-email@example.com') }}",
+              "rightValue": "=",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.4,
+      "position": [
+        -304,
+        -304
+      ],
+      "id": "92ca176e-2605-456e-9734-c8c706d78ed8",
+      "name": "Filter"
+    }
+  ],
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Prepare Escalation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet in Google Sheets": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Reply to a message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply to a message": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a text message": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Escalation": {
+      "main": [
+        [
+          {
+            "node": "Send a text message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a text message1": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase Vector Store": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Ollama": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Supabase Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser1": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}
