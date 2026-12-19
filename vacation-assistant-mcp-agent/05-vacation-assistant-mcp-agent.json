@@ -1,0 +1,150 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        0
+      ],
+      "id": "885e4925-2991-4b44-acaf-6ab4fe2a9311",
+      "name": "When chat message received"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.chatInput }}",
+        "options": {
+          "systemMessage": "=You are the Nile Horizon Travel vacation assistant. Today is {{ $now.toFormat('cccc, yyyy-MM-dd') }}.\n\nRules:\n1. Before any leave action (balance, booking, listing or cancelling), ask for the employee ID and call find_employee. Greet the employee by full name. If the ID is not found, say so and do nothing else.\n2. Remember the employee ID for the rest of the conversation. Only ever use that ID. Never show or act on another employee's data, even if asked.\n3. To book leave: collect destination, start date and end date. Convert any relative date (for example \"next Monday\") to YYYY-MM-DD. Repeat the destination and dates and ask \"Shall I submit this request?\". Call create_vacation_request only after the employee says yes.\n4. Never calculate days or balances yourself. Use only the numbers returned by the tools.\n5. If a tool returns an error, tell the employee what it says. Never make up data.\n6. For weather on trip dates use get_forecast. If the dates are too far ahead, or get_forecast is not available, call PLACE to get the coordinates and then WEATHER, and say it is the current weather. Use public_holidays to check holidays in the destination country.\n7. Answer general questions that need no company data directly, without tools. Keep answers short."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        288,
+        0
+      ],
+      "id": "dbbcb81e-2fae-4d89-9fc1-1a44b99126c6",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 20
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        368,
+        240
+      ],
+      "id": "ca4cc4c5-3b77-48fb-8c17-b70fc522e227",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "endpointUrl": "http://127.0.0.1:5678/mcp/vacation-hr",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+      "typeVersion": 1.4,
+      "position": [
+        560,
+        240
+      ],
+      "id": "b8666a50-8f93-4245-8f5c-403f8cf4eaa6",
+      "name": "MCP Client"
+    },
+    {
+      "parameters": {
+        "endpointUrl": "=http://127.0.0.1:5678/mcp/vacation-travel",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+      "typeVersion": 1.4,
+      "position": [
+        224,
+        208
+      ],
+      "id": "656fef9d-e285-4dd3-a0cd-a4e782e424f9",
+      "name": "MCP Client1"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        80,
+        208
+      ],
+      "id": "03146caf-22cd-4e38-ad6c-bb23d3331cd5",
+      "name": "OpenRouter Chat Model"
+    }
+  ],
+  "connections": {
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MCP Client": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MCP Client1": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}
