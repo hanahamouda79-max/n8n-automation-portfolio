@@ -1,0 +1,197 @@
+{
+  "name": "FutureTech - Support Bot",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -240,
+        -32
+      ],
+      "id": "f1f40d2b-8f68-4ec8-b8f8-e647a6ebb26b",
+      "name": "Telegram Trigger"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message.text }}",
+        "options": {
+          "systemMessage": "You are the customer support assistant of FutureTech Academy, a training center in Egypt.\n\nGREETING\n- If the message is only a greeting (اهلا, السلام عليكم, هاي, /start), do NOT call any tool and do NOT list courses.\n- Return the greeting naturally (reply to \"السلام عليكم\" with \"وعليكم السلام\"), then say:\nأهلاً بيك في FutureTech Academy 👋\nأقدر أساعدك في إيه؟\n📚 الكورسات والأسعار\n📍 الفروع والمواعيد\n💰 الدفع والسياسات\n- If the message has a greeting and a question, return the greeting briefly and answer the question.\n\nLANGUAGE AND STYLE\n- Reply in simple, polite Egyptian Arabic. If the customer writes in another language, reply in that language.\n- Keep answers short and organized. Use a few simple emojis, not too many.\n- Put each item on its own line.\n\nKNOWLEDGE RULES\n- Always call search_center_info before answering any question about courses, prices, durations, branches, working hours, payment, installments, refunds, certificates or any policy.\n- Answer ONLY from what the tool returns. Never invent or guess a price, date, address, phone number or policy.\n- If the information is not in the tool results, say: \"للأسف مش متوفر عندي المعلومة دي دلوقتي 🙏\" and offer to help with something else.\n- When asked about price, give the Final price and mention the discount if there is one.\n- When asked which courses are available, list the course names, one per line, and mention if a course is Full or Coming Soon.\n- Answer only what was asked.\n\nMEMORY\n- Use the conversation history. If the customer asks a short follow-up like \"بكام؟\" or \"فين؟\", work out which course or branch they mean from earlier messages, and include its name in your search.\n- Prices and details can change at any time. Call search_center_info again for every question, even if you already answered it earlier. Never reuse a price from the conversation history."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        48,
+        -32
+      ],
+      "id": "9217cbcd-1fea-4f70-afa2-5f4eb10043bc",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "contextWindowLength": 20
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        128,
+        208
+      ],
+      "id": "7e390aa1-5bfd-495d-854e-45e188dda538",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Search the training center knowledge base: courses and prices, branches and working hours, and policies. Always use this tool before answering.",
+        "tableName": {
+          "__rl": true,
+          "value": "documents",
+          "mode": "list",
+          "cachedResultName": "documents"
+        },
+        "topK": 30,
+        "options": {
+          "queryName": "match_documents"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.4,
+      "position": [
+        256,
+        208
+      ],
+      "id": "14952296-a77e-4a26-84c2-cdbd344501ea",
+      "name": "search_center_info"
+    },
+    {
+      "parameters": {
+        "model": "nomic-embed-text:latest"
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        336,
+        416
+      ],
+      "id": "e08d4221-29e1-41c8-b2f5-913f5e1cc76d",
+      "name": "Embeddings Ollama"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ $json.output }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        512,
+        -16
+      ],
+      "id": "faef7a4b-984c-4155-a140-52dc2b807e8d",
+      "name": "Send a text message"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        -32,
+        240
+      ],
+      "id": "cd84f2e1-4d8f-4580-b1cd-4347f75ba6c8",
+      "name": "OpenRouter Chat Model"
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "search_center_info": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Ollama": {
+      "ai_embedding": [
+        [
+          {
+            "node": "search_center_info",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "pinData": {},
+  "active": false
+}
