@@ -1,35 +1,55 @@
-# n8n Automation Portfolio
+# FutureTech Academy – AI Customer Support Bot
 
-Hi, I'm **Hana Hamouda**, an AI automation developer building business workflows with **n8n**: WhatsApp assistants, email support agents, document processing, and MCP-based agents.
+A Telegram bot that answers students' questions in Egyptian Arabic about courses, prices, branches and policies, using a RAG pipeline built with n8n and Supabase.
 
-Each project below solves a real business problem end to end: input → AI processing → action → record keeping.
+## Problem
+A training center receives many repeated questions every day. Manual replies are slow, and a generic chatbot may invent prices or dates.
 
-## Projects
+## Solution
+- The Excel file (3 sheets) is the single source of truth.
+- Its rows are embedded and stored in a Supabase vector table.
+- An AI Agent searches that table before answering and is instructed to say so when information is missing.
+- Conversation memory handles follow-ups such as “How much is it?”.
+- Saving an update to the Excel file on Google Drive reloads the data.
 
-| # | Project | What it does | Good fit for |
-|---|---------|--------------|--------------|
-| 1 | [Training Center WhatsApp Booking](./training-center-whatsapp-booking) | Answers course questions on WhatsApp, books center visits, checks the calendar, and sends a confirmation email | Training centers, academies, nurseries, language schools |
-| 2 | [Email Support RAG Agent](./email-support-rag-agent) | Reads customer emails, classifies them, replies from a knowledge base, and escalates complaints to a human on Telegram | Online stores, shipping companies, any busy support inbox |
-| 3 | [Customer Feedback Analyzer](./customer-feedback-analyzer) | Analyzes feedback sentiment and priority, sends a personalized thank-you or apology, and logs everything in a sheet | Restaurants, hotels, service businesses |
-| 4 | [Student Results Processor](./student-results-processor) | Reads a grades PDF, extracts the data, and emails each student a result message (pass / distinction / fail) | Training centers, schools, universities |
-| 5 | [Vacation Assistant (MCP Agent)](./vacation-assistant-mcp-agent) | Lets employees check leave balance, book, and cancel leave through an AI agent using MCP tools | Companies with HR leave requests |
+## Architecture
+```mermaid
+flowchart LR
+  A[Excel on Google Drive] --> B[n8n: Load Data] --> C[(Supabase pgvector)]
+  D[Student on Telegram] --> E[n8n: AI Agent] --> D
+  E <--> C
+```
 
 ## Tech stack
+n8n · Supabase (pgvector) · Ollama `nomic-embed-text` · OpenRouter `openai/gpt-oss-120b` · Telegram Bot API · Google Drive
 
-n8n · OpenAI / OpenRouter · WhatsApp Business Cloud API · Google Sheets · Google Calendar · Gmail · Telegram · Supabase (vector store) · MCP
+## Setup
+1. Run `supabase/setup.sql` in the Supabase SQL Editor.
+2. Run `ollama pull nomic-embed-text`.
+3. Import both files from `workflows/` into n8n.
+4. Create and select credentials: Google Drive, Supabase (URL + service_role key), Ollama, OpenRouter, Telegram.
+5. In **Load Data**, replace `YOUR_DRIVE_FOLDER_ID` with your folder.
+6. Publish both workflows, then upload the Excel file and save it once more so the “File Updated” trigger runs.
 
-## How to use these workflows
+A local n8n needs a public HTTPS URL for Telegram (for example ngrok, set as `WEBHOOK_URL`).
 
-1. Open n8n and choose **Import from file**, then select the `.json` file.
-2. Connect your own credentials (Google, WhatsApp, Telegram, OpenAI/OpenRouter, etc.). All credentials, IDs, and emails were removed from these files.
-3. Replace placeholders such as `YOUR_GOOGLE_SHEET_ID` and `your-email@example.com` with your own values.
-4. Test with sample data before using real customer data.
+## Expected Excel structure
+Row 1 is a title, row 2 holds the column headers.
 
-## Notes
+| Sheet | Content |
+|---|---|
+| `Courses_Pricing` | Courses, prices, discounts, status |
+| `Branches_Locations` | Addresses, phones, working hours |
+| `Policies_FAQs` | Payment, refund and other policies |
 
-- Everything here uses sample data. No real customer information is included.
-- Each project folder has its own README with setup details.
+Column names must match those used in the Code nodes.
 
-## Contact
+## Try it
+- كورس بايثون بكام؟
+- مدته قد إيه؟ (memory)
+- عندكم كورس طبخ؟ (should not invent an answer)
 
-Available for AI automation projects. Find me on Upwork and LinkedIn (links coming soon).
+## Limitations
+- Each update deletes all rows and reloads them. If the run fails midway, fix the file and save it again.
+- Conversation memory is held in n8n and is lost on restart.
+- Grounding relies on retrieval and prompt instructions, so answers should still be tested.
